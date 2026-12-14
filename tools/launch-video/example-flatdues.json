@@ -1,0 +1,23 @@
+{
+  "kicker": "Cannon Labs · App #1",
+  "title": "FlatDues",
+  "tagline": "Collect club dues without the awkward texts",
+  "url": "http://localhost:8765/app.html",
+  "steps": [
+    {"caption": "Set up your club in seconds", "do": [
+      {"fill": "#cName", "value": "Riverside Book Club"},
+      {"fill": "#cRound", "value": "Spring dues"},
+      {"fill": "#cAmt", "value": "40"},
+      {"fill": "#pVenmo", "value": "riverside-books"},
+      {"scrollTo": "#saveSetup"}, {"click": "#saveSetup", "wait": 900}]},
+    {"caption": "Add your members", "do": [
+      {"scrollTo": "#mName"},
+      {"fill": "#mName", "value": "Maya"}, {"click": "#addBtn"},
+      {"fill": "#mName", "value": "Chris"}, {"click": "#addBtn"},
+      {"fill": "#mName", "value": "Priya"}, {"click": "#addBtn"}]},
+    {"caption": "Every member gets their own pay link", "do": [{"scroll": 0, "wait": 1200}]}
+  ],
+  "endTitle": "FlatDues",
+  "endLine": "Venmo, PayPal, Cash App or Zelle. See who's paid at a glance.",
+  "link": "jordycannon.github.io/flatdues"
+}
