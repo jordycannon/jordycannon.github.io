@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#06080d;font-family:'Inter Display','Inter',sans-serif;color:#fff}
+#stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:-200px;}
+#glowA,#glowB{position:absolute;width:1100px;height:1100px;border-radius:50%;filter:blur(120px);opacity:.55}
+#floorWrap{position:absolute;left:0;right:0;top:1150px;height:900px;perspective:700px;perspective-origin:50% 0%}
+#floor{position:absolute;left:-1200px;right:-1200px;top:0;height:2400px;transform-origin:50% 0;transform:rotateX(72deg);
+ background-image:linear-gradient(rgba(255,255,255,.07) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.07) 2px,transparent 2px);
+ background-size:120px 120px;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.9),transparent 70%)}
+#vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.65) 100%)}
+.p{position:absolute;will-change:transform}
+.scene3d{position:absolute;left:0;top:0;width:1080px;height:1920px;perspective:1800px;perspective-origin:50% 48%}
+.head{position:absolute;left:70px;right:70px;top:230px;text-align:center;font-weight:800;font-size:92px;line-height:1.08;letter-spacing:-2.5px}
+.head .w{display:inline-block;margin:0 .12em;will-change:transform,opacity,filter}
+.hl{background:linear-gradient(180deg,#fff 30%,#b9c3d6);-webkit-background-clip:text;color:transparent}
+.acc{color:var(--acc)}
+.card{border-radius:44px;background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.04));border:2px solid rgba(255,255,255,.16);
+ box-shadow:0 60px 120px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.12)}
+.phone{width:560px;height:1120px;border-radius:84px;background:#0c1018;border:14px solid #1d2330;box-shadow:0 80px 160px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.08),inset 0 0 0 2px #2a3242;overflow:hidden}
+.notch{position:absolute;top:18px;left:50%;width:170px;height:46px;margin-left:-85px;background:#000;border-radius:30px}
+.bubble{position:absolute;padding:26px 34px;border-radius:38px;font-size:40px;font-weight:600;max-width:640px}
+.bl{background:#273043;border-bottom-left-radius:10px}
+.br{background:#2f7cf6;border-bottom-right-radius:10px}
+.chip{display:inline-flex;align-items:center;gap:18px;padding:24px 40px;border-radius:999px;font-size:44px;font-weight:700}
+.xbad{width:84px;height:84px;border-radius:26px;background:#ff4d5e;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:900;box-shadow:0 0 40px rgba(255,77,94,.6)}
+.btn{height:104px;border-radius:30px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:800;margin:0 34px 22px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:0 40px;height:110px;border-bottom:2px solid rgba(255,255,255,.06);font-size:38px;font-weight:600}
+.chk{width:62px;height:62px;border-radius:50%;border:4px solid #3a4456;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:900}
+.mono{font-family:'Inter';font-variant-numeric:tabular-nums}
+.tool{width:640px;height:820px;padding:56px 50px;background:linear-gradient(160deg,#262e3d,#141922)!important}
+.tool h3{font-size:50px;font-weight:800;letter-spacing:-1px;margin-bottom:12px}
+.tool .sub{font-size:30px;color:#9aa6bb;margin-bottom:40px;font-weight:500}
+.field{background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.1);border-radius:24px;padding:22px 30px;font-size:38px;margin-bottom:22px;display:flex;justify-content:space-between}
+.field span:first-child{color:#8e9ab0;font-weight:500}
+.big{font-size:120px;font-weight:900;letter-spacing:-4px}
+.bar{position:absolute;bottom:0;width:90px;border-radius:18px 18px 6px 6px}
+.icon{width:96px;height:96px;border-radius:28px;display:flex;align-items:center;justify-content:center;font-size:54px;margin-bottom:30px;font-weight:900}
+</style></head><body>
+<div id="stage">
+ <div class="bg"><div id="glowA"></div><div id="glowB"></div></div>
+ <div id="floorWrap"><div id="floor"></div></div>
+ <div class="scene3d" id="s3d"></div>
+ <div id="heads"></div>
+ <div id="vignette"></div>
+</div>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'1';
+const ACC=V==='1'?'#2fd67b':'#ffb84d';
+document.documentElement.style.setProperty('--acc',ACC);
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const prog=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c=1.5;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+function el(html,parent){const d=document.createElement('div');d.innerHTML=html.trim();const n=d.firstChild;(parent||$('s3d')).appendChild(n);return n}
+function T(n,o){ // o: x,y,z,rx,ry,rz,s,op,blur  (x,y = center position)
+ const w=n.offsetWidth,h=n.offsetHeight;
+ n.style.left=(o.x-w/2)+'px';n.style.top=(o.y-h/2)+'px';
+ n.style.transform=`translate3d(0,0,${o.z||0}px) rotateX(${o.rx||0}deg) rotateY(${o.ry||0}deg) rotateZ(${o.rz||0}deg) scale(${o.s==null?1:o.s})`;
+ n.style.opacity=o.op==null?1:o.op;
+ n.style.filter=o.blur?`blur(${o.blur}px)`:'none';
+}
+// ---------- headlines ----------
+const heads=[];
+function head(html,t0,t1,top){
+ const n=el(`<div class="head">${html}</div>`,$('heads'));
+ if(top)n.style.top=top+'px';
+ // wrap words
+ const walk=(node)=>{[...node.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/\s+/).filter(Boolean).forEach(w=>{const s=document.createElement('span');s.className='w';s.textContent=w;f.appendChild(s)});c.replaceWith(f)}else if(c.nodeName==='BR'){}else if(c.classList&&c.classList.contains('w')){}else walk(c)})};
+ walk(n);
+ // nested spans with class (e.g. acc) holding words: apply w to inner words
+ heads.push({n,t0,t1,ws:[...n.querySelectorAll('.w')]});
+}
+function renderHeads(t){
+ heads.forEach(h=>{
+  const out=prog(t,h.t1-.25,h.t1);
+  h.n.style.display=(t<h.t0-.05||t>h.t1+.05)?'none':'block';
+  h.ws.forEach((w,i)=>{
+   const p=eo(prog(t,h.t0+i*0.055,h.t0+i*0.055+.45));
+   w.style.opacity=p*(1-out);
+   w.style.transform=`translateY(${(1-p)*60-out*40}px) scale(${lerp(.92,1,p)})`;
+   w.style.filter=`blur(${(1-p)*14+out*10}px)`;
+  });
+ });
+}
+function bg(t){
+ $('glowA').style.background=ACC;
+ $('glowB').style.background=V==='1'?'#3b6cff':'#ff6a3d';
+ $('glowA').style.transform=`translate(${-150+Math.sin(t*.5)*120}px,${300+Math.cos(t*.4)*100}px)`;
+ $('glowB').style.transform=`translate(${450+Math.cos(t*.35)*140}px,${1050+Math.sin(t*.45)*120}px)`;
+ $('glowA').style.opacity=.32;$('glowB').style.opacity=.28;
+ $('floor').style.backgroundPosition=`0 ${t*60}px`;
+}
+const scenes=[];
+// =================== VIDEO 1: FlatDues ===================
+if(V==='1'){
+ const L=[0,3.42,6.74,8.54,13.07,15.06].map(x=>x+.4);
+ window.DUR=18.9;
+ head('Collecting club dues is <span class="acc">the worst part.</span>',L[0],L[1]);
+ head('Awkward texts.<br>Chasing people.<br>Messy spreadsheets.',L[1],L[2]);
+ head('<span class="acc">FlatDues</span> fixes that.',L[2],L[3]);
+ head('Send <span class="acc">one link.</span>',L[3],L[4]-0.05);
+ head('See who\'s paid, <span class="acc">at a glance.</span>',L[4],L[5]);
+ head('Try it <span class="acc">free.</span>',L[5],99);
+ // S1 chat card
+ const chat=el(`<div class="p card" style="width:860px;height:780px"></div>`);
+ const msgs=[['bl','Did everyone pay dues yet? 😅'],['br','I\'ll send it later'],['bl','Who still owes $20??'],['br','wait how much was it'],['bl','...']];
+ const bubs=msgs.map((m,i)=>el(`<div class="bubble ${m[0]}" style="${m[0]=='br'?'right:40px':'left:40px'};top:${50+i*140}px">${m[1]}</div>`,chat));
+ scenes.push(t=>{
+  const a=eo(prog(t,0.2,1.2)), out=eio(prog(t,L[1]+.1,L[1]+.8));
+  T(chat,{x:540,y:1120+(1-a)*300,z:-out*900,rx:14-out*10,ry:-16+out*60+Math.sin(t*.8)*3,op:a*(1-out),blur:out*8});
+  bubs.forEach((b,i)=>{const p=back(prog(t,.6+i*.55,1.0+i*.55));b.style.opacity=clamp(p*1.2);b.style.transform=`scale(${lerp(.6,1,clamp(p))}) translateY(${(1-clamp(p))*30}px)`;b.style.transformOrigin=b.classList.contains('br')?'100% 100%':'0 100%'});
+ });
+ // S2 problem cards
+ const probs=[['💬','Awkward texts'],['🏃','Chasing people'],['📊','Messy spreadsheets']].map(p=>el(`<div class="p card" style="width:760px;height:200px;display:flex;align-items:center;gap:36px;padding:0 50px;font-size:52px;font-weight:800"><div style="font-size:80px">${p[0]}</div><div style="flex:1">${p[1]}</div><div class="xbad">✕</div></div>`));
+ const pt=[L[1],L[1]+1.0,L[1]+2.05];
+ scenes.push(t=>{
+  const out=eio(prog(t,L[2]-.1,L[2]+.5));
+  probs.forEach((c,i)=>{const p=eo(prog(t,pt[i],pt[i]+.6));
+   T(c,{x:540+(1-p)*(i%2?700:-700)+out*(i-1)*400,y:900+i*240,z:-(1-p)*600-out*1200,ry:(1-p)*(i%2?-50:50)+Math.sin(t+i)*4,rx:8,rz:(i-1)*-3,op:p*(1-out)});
+   c.querySelector('.xbad').style.transform=`scale(${back(prog(t,pt[i]+.35,pt[i]+.75))})`;});
+ });
+ // S3 logo (layered 3D)
+ const logo=el(`<div class="p" style="width:360px;height:360px;transform-style:preserve-3d"></div>`);
+ for(let k=0;k<14;k++){el(`<div style="position:absolute;inset:0;border-radius:90px;background:${k==13?'linear-gradient(145deg,#3cf08c,#14a85a)':'#0f7a42'};transform:translateZ(${k*3}px);${k==13?'box-shadow:0 0 120px rgba(47,214,123,.55)':''}"></div>`,logo)}
+ el(`<svg viewBox="0 0 100 100" style="position:absolute;inset:0;transform:translateZ(44px)"><path d="M27 52 L44 68 L74 34" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>`,logo);
+ const ring=el(`<div class="p" style="width:520px;height:520px;border-radius:50%;border:6px solid #2fd67b"></div>`);
+ scenes.push(t=>{
+  const a=prog(t,L[2],L[2]+1.1), out=eio(prog(t,L[3]-.15,L[3]+.45));
+  const sp=eo(a);
+  T(logo,{x:540+out*-200,y:1000-out*120,z:-out*800,ry:lerp(-200,0,sp)+Math.sin(t*1.2)*8,rx:lerp(30,8,sp),s:lerp(.3,1,back(clamp(a*1.1))),op:clamp(a*3)*(1-out)});
+  logo.style.transformStyle='preserve-3d';
+  const r=prog(t,L[2]+.5,L[2]+1.4);T(ring,{x:540,y:1000,s:lerp(.6,2.2,eo(r)),op:(1-r)*(r>0?1:0)});
+ });
+ // S4 + S5 phone
+ const phone=el(`<div class="p phone"><div class="notch"></div></div>`);
+ const pay=el(`<div style="position:absolute;inset:0;padding-top:110px"></div>`,phone);
+ el(`<div style="padding:0 44px"><div style="font-size:30px;color:#8e9ab0;font-weight:600">SUNDAY SOCCER · DECEMBER</div><div style="font-size:54px;font-weight:800;margin:10px 0 6px">Dues: <span class="mono">$20</span></div><div style="font-size:30px;color:#8e9ab0;margin-bottom:46px">Pick how you want to pay</div></div>`,pay);
+ const btns=[['Venmo','#3d95ce'],['PayPal','#1f3b8f'],['Zelle','#6d1ed4'],['Cash App','#00c244']].map(b=>el(`<div class="btn" style="background:${b[1]}">${b[0]}</div>`,pay));
+ const trk=el(`<div style="position:absolute;inset:0;padding-top:110px;background:#0c1018"></div>`,phone);
+ el(`<div style="padding:0 44px 26px"><div style="font-size:30px;color:#8e9ab0;font-weight:600">WHO'S PAID</div><div style="font-size:54px;font-weight:800;margin-top:8px" class="mono" id="cnt">0 of 6 paid</div><div style="height:18px;border-radius:9px;background:#1f2633;margin-top:24px;overflow:hidden"><div id="pbar" style="height:100%;width:0;background:linear-gradient(90deg,#2fd67b,#7af0b0)"></div></div></div>`,trk);
+ const names=['Maya R.','Chris T.','Jordan L.','Sam K.','Ava P.','Leo M.'];
+ const rows=names.map(nm=>el(`<div class="row"><span>${nm}</span><div class="chk">✓</div></div>`,trk));
+ const linkchip=el(`<div class="p chip" style="background:#fff;color:#0c1018;box-shadow:0 30px 80px rgba(0,0,0,.5)">🔗 flatdues · pay link</div>`);
+ const btnT=[L[3]+1.55,L[3]+2.2,L[3]+2.85,L[3]+3.4];
+ const paidT=[0,.22,.44,.66,.88].map(x=>L[4]+.35+x);
+ scenes.push(t=>{
+  const a=eo(prog(t,L[3]-.1,L[3]+.7)), out=eio(prog(t,L[5]-.2,L[5]+.5));
+  const sw=eio(prog(t,L[4]-.2,L[4]+.5)); // swap to tracker (flip)
+  T(phone,{x:540+out*0,y:1180-(1-a)*-500+out*-40,z:-out*500,ry:lerp(-28,-12,a)+Math.sin(t*.9)*4+sw*360*0, rx:8,s:lerp(.85,1,a)*(1-out*.2),op:a*(1-out)});
+  // chip flies into phone
+  const c=prog(t,L[3]+.25,L[3]+1.25);
+  T(linkchip,{x:lerp(540,540,c),y:lerp(560,1050,eio(c)),z:lerp(200,-200,c),s:lerp(1.2,.3,eio(c)),op:c>0&&c<1?clamp((1-c)*3):0,rz:lerp(-6,0,c)});
+  btns.forEach((b,i)=>{const p=back(prog(t,btnT[i],btnT[i]+.4));b.style.transform=`translateX(${(1-clamp(p))*-80}px) scale(${lerp(.8,1,clamp(p))})`;b.style.opacity=clamp(p*1.4)});
+  trk.style.opacity=sw;trk.style.transform=`translateY(${(1-sw)*80}px)`;pay.style.opacity=1-sw;
+  let n=0;rows.forEach((r,i)=>{const p=i<5?prog(t,paidT[i],paidT[i]+.25):0;const k=r.querySelector('.chk');if(p>0){n++;k.style.background='#2fd67b';k.style.borderColor='#2fd67b';k.style.color='#06210f';k.style.transform=`scale(${back(p)})`;k.style.boxShadow='0 0 30px rgba(47,214,123,.6)'}else{k.style.background='transparent';k.style.borderColor='#3a4456';k.style.color='transparent';k.style.transform='scale(1)';k.style.boxShadow='none'}});
+  $('cnt').textContent=n+' of 6 paid';$('pbar').style.width=(n/6*100)+'%';
+ });
+ // S6 CTA
+ const url=el(`<div class="p chip" style="background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18);font-size:46px">jordycannon.github.io/flatdues</div>`);
+ const down=el(`<div class="p" style="font-size:40px;font-weight:700;color:#9aa6bb">Link in the description ↓</div>`);
+ const logo2=logo.cloneNode(true);logo2.style.cssText='width:300px;height:300px;transform-style:preserve-3d';$('s3d').appendChild(logo2);
+ scenes.push(t=>{
+  const a=eo(prog(t,L[5]+.1,L[5]+.9)),b=eo(prog(t,L[5]+.6,L[5]+1.3)),c=eo(prog(t,L[5]+1.1,L[5]+1.8));
+  T(logo2,{x:540,y:960,ry:Math.sin(t*1.3)*18,rx:10,s:lerp(.5,1,back(prog(t,L[5]+.1,L[5]+.9))),op:a});
+  T(url,{x:540,y:1250+(1-b)*60,z:0,op:b});
+  T(down,{x:540,y:1380+(1-c)*40,op:c});
+ });
+}
+// =================== VIDEO 2: Free tools ===================
+if(V==='2'){
+ const L=[0,3.23,5.67,7.92,10.89,13.72].map(x=>x+.4);
+ window.DUR=18.4;
+ head('Club treasurers: these <span class="acc">free tools</span> save you hours.',L[0],L[1]);
+ head('Work out <span class="acc">fair dues.</span>',L[1],L[2]);
+ head('Write a reminder <span class="acc">in seconds.</span>',L[2],L[3]);
+ head('Payment links, <span class="acc">amount filled in.</span>',L[3],L[4]);
+ head('A clean <span class="acc">meeting report.</span>',L[4],L[5]);
+ head('All free. <span class="acc">No signup.</span>',L[5],99);
+ const mk=(ic,col,title,sub,body)=>el(`<div class="p card tool"><div class="icon" style="background:${col}">${ic}</div><h3>${title}</h3><div class="sub">${sub}</div>${body}</div>`);
+ const cards=[
+  mk('÷','#ffb84d','Dues Calculator','Split costs fairly per member',`<div class="field"><span>Yearly costs</span><span class="mono" id="c1">$0</span></div><div class="field"><span>Members</span><span class="mono" id="c2">0</span></div><div style="margin-top:30px;color:#9aa6bb;font-size:30px">Each member pays</div><div class="big mono" id="c3" style="color:#ffb84d">$0</div><div style="font-size:30px;color:#9aa6bb">per month</div>`),
+  mk('✉','#5b8cff','Reminder Generator','Friendly, ready to send',`<div class="bubble br" style="position:relative;font-size:34px;line-height:1.35;font-weight:500;max-width:none;min-height:330px" id="rm"></div>`),
+  mk('🔗','#2fd67b','Payment Link Maker','Venmo, PayPal & Cash App',`<div class="field"><span>Amount</span><span class="mono" id="pl1">$</span></div><div class="field"><span>Note</span><span id="pl2"></span></div><div id="plk" class="chip" style="margin-top:34px;background:#2fd67b;color:#06210f;font-size:36px">🔗 Link ready · pay $20</div>`),
+  mk('📈','#ff6a7a','Treasurer Report','Ready for your meeting',`<div style="position:relative;height:300px;margin:10px 0 30px" id="bars"></div><div class="field"><span>Collected</span><span class="mono" id="r1">$0</span></div><div class="field"><span>Balance</span><span class="mono" id="r2">$0</span></div>`),
+ ];
+ const bars=[.55,.8,.62,.95,.72].map((h,i)=>el(`<div class="bar" style="left:${20+i*112}px;height:0;background:linear-gradient(180deg,#ff8a96,#ff4d5e)"></div>`,$('bars')));
+ const reminder="Hey team! 👋 Quick reminder: December dues ($20) are due Friday. Tap the link to pay. Thanks!";
+ const tf=[L[1],L[2],L[3],L[4]];
+ scenes.push(t=>{
+  const intro=eo(prog(t,.3,1.6));
+  // carousel angle: focus index f (float)
+  let f=-1;for(let i=0;i<4;i++){f+=eio(prog(t,tf[i]-.25,tf[i]+.45))}
+  const outro=eio(prog(t,L[5]-.2,L[5]+.7));
+  cards.forEach((c,i)=>{
+   const d=i-f; // distance from focus
+   const ang=d*38 + (f<0? (i-1.5)*0 :0);
+   let x,y,z,ry,s,op;
+   if(f<-.5+1e-6 && t<tf[0]-.25){ // intro fan
+    const k=intro; x=540+(i-1.5)*230; y=1150+Math.abs(i-1.5)*40+(1-k)*500; z=-500-Math.abs(i-1.5)*120; ry=(i-1.5)*-22; s=.62; op=k;
+   } else {
+    const fanX=540+(i-1.5)*230, fanY=1150+Math.abs(i-1.5)*40;
+    const cx=540+Math.sin(ang*Math.PI/180)*760, cz=(Math.cos(ang*Math.PI/180)-1)*700, cy=1160;
+    const m=clamp(f+1); // blend from fan to carousel
+    x=lerp(fanX,cx,m);y=lerp(fanY,cy,m);z=lerp(-500-Math.abs(i-1.5)*120,cz,m);ry=lerp((i-1.5)*-22,-ang,m);s=lerp(.62,lerp(1,.74,clamp(Math.abs(d))),m);op=lerp(1,clamp(1.25-Math.abs(d)*.6),m);
+   }
+   // outro: shrink into a row
+   if(outro>0){x=lerp(x,540+(i-1.5)*235,outro);y=lerp(y,1240,outro);z=lerp(z,-260,outro);ry=lerp(ry,0,outro);s=lerp(s,.34,outro);op=lerp(op,1,outro)}
+   T(c,{x,y,z:z+Math.sin(t*1.1+i)*14,ry:ry+Math.sin(t*.7+i)*3,rx:6,s,op});
+   c.style.zIndex=Math.round(100-Math.abs(d)*10);
+  });
+  // card contents
+  const p1=eo(prog(t,tf[0]+.4,tf[0]+1.6));
+  $('c1').textContent='$'+Math.round(2880*p1).toLocaleString();$('c2').textContent=Math.round(12*clamp(p1*1.3));
+  const r3=prog(t,tf[0]+1.3,tf[0]+1.9);$('c3').textContent='$'+(r3>0?Math.round(20*eo(r3)):0);
+  const n=Math.floor(reminder.length*prog(t,tf[1]+.3,tf[1]+1.9));$('rm').textContent=reminder.slice(0,n)+(n<reminder.length&&t>tf[1]?'▍':'');$('rm').style.opacity=n>0?1:0;
+  const a3=prog(t,tf[2]+.3,tf[2]+.8);$('pl1').textContent=a3>0?'$20':'$';$('pl2').textContent='Dec dues'.slice(0,Math.floor(8*prog(t,tf[2]+.6,tf[2]+1.1)));
+  const lk=back(prog(t,tf[2]+1.2,tf[2]+1.6));$('plk').style.transform=`scale(${clamp(lk,0,1.2)})`;$('plk').style.opacity=clamp(lk);
+  bars.forEach((b,i)=>{b.style.height=(300*[.55,.8,.62,.95,.72][i]*eo(prog(t,tf[3]+.3+i*.12,tf[3]+.9+i*.12)))+'px'});
+  const r=eo(prog(t,tf[3]+.6,tf[3]+1.6));$('r1').textContent='$'+Math.round(1240*r).toLocaleString();$('r2').textContent='$'+Math.round(860*r).toLocaleString();
+ });
+ const url=el(`<div class="p chip" style="background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18);font-size:46px">jordycannon.github.io/flatdues</div>`);
+ const down=el(`<div class="p" style="font-size:40px;font-weight:700;color:#9aa6bb">Link in the description ↓</div>`);
+ scenes.push(t=>{const b=eo(prog(t,L[5]+.7,L[5]+1.4)),c=eo(prog(t,L[5]+1.1,L[5]+1.8));T(url,{x:540,y:1560+(1-b)*60,op:b});T(down,{x:540,y:1690+(1-c)*40,op:c});});
+}
+window.render=function(t){bg(t);scenes.forEach(s=>s(t));renderHeads(t);};
+window.render(0);
+</script></body></html>
