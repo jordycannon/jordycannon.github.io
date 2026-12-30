@@ -1,0 +1,41 @@
+name: Tell Bing about new pages
+on:
+  push:
+    branches: [main]
+    paths: ['sitemap.xml', '.github/workflows/indexnow.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Send new and changed pages to IndexNow
+        env:
+          KEY: 75b9f124f50e314057cab52d935ce73a
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, time, urllib.request
+          key = os.environ['KEY']; host = 'jordycannon.github.io'
+          def urls(text): return dict(re.findall(r'<loc>(.*?)</loc>(?:\s*<lastmod>(.*?)</lastmod>)?', text))
+          def show(path):
+              r = subprocess.run(['git', 'show', 'HEAD~1:' + path], capture_output=True, text=True)
+              return r.stdout if r.returncode == 0 else None
+          now = urls(open('sitemap.xml').read())
+          first = show(key + '.txt') is None or os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+          old = {} if first else urls(show('sitemap.xml') or '')
+          new = [u for u, d in now.items() if old.get(u) != d or u not in old]
+          print(len(new), 'pages to send')
+          if new:
+              for i in range(20):
+                  try:
+                      if urllib.request.urlopen(f'https://{host}/{key}.txt', timeout=20).read().decode().strip() == key: break
+                  except Exception as e: print('waiting for the site', e)
+                  time.sleep(30)
+              body = json.dumps({'host': host, 'key': key, 'keyLocation': f'https://{host}/{key}.txt', 'urlList': new}).encode()
+              req = urllib.request.Request('https://api.indexnow.org/indexnow', body, {'Content-Type': 'application/json; charset=utf-8'})
+              print('IndexNow answered', urllib.request.urlopen(req, timeout=60).status)
+          PY
